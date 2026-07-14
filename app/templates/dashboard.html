@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en" class="dark h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Dev Digest</title>
+    <meta name="description" content="Your hourly digest of Hacker News top stories and TechCrunch articles.">
+    <!-- Google Fonts Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS Play CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        dark: {
+                            50: '#f8fafc',
+                            100: '#f1f5f9',
+                            800: '#1e293b',
+                            900: '#0f172a',
+                            950: '#020617',
+                        },
+                        hn: '#ff6600',
+                        tc: '#00a86b',
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Custom Styles for animations and glassmorphism -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #020617;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+        
+        /* Shimmer effect for skeleton loading */
+        @keyframes shimmer {
+            100% {
+                transform: translateX(100%);
+            }
+        }
+        .shimmer {
+            position: relative;
+            overflow: hidden;
+        }
+        .shimmer::after {
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            transform: translateX(-100%);
+            background-image: linear-gradient(
+                90deg,
+                rgba(255, 255, 255, 0) 0%,
+                rgba(255, 255, 255, 0.05) 20%,
+                rgba(255, 255, 255, 0.1) 60%,
+                rgba(255, 255, 255, 0) 100%
+            );
+            animation: shimmer 1.5s infinite;
+            content: '';
+        }
+    </style>
+</head>
+<body class="h-full antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+    <div class="min-h-full flex flex-col">
+        <!-- Main header / Navbar -->
+        <header class="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md sticky top-0 z-50">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <!-- Tech logo representation -->
+                    <div class="h-10 w-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                        <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 4a2 2 0 00-2-2v3m2 3V9m0 0l-3-3m3 3h-3" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 id="main-title" class="text-xl font-bold bg-gradient-to-r from-white via-slate-100 to-slate-400 bg-clip-text text-transparent">
+                            Personal Dev Digest
+                        </h1>
+                        <p class="text-xs text-slate-400">Your curated engineering & tech news feed</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-center space-x-4">
+                    <span class="hidden md:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 mr-1.5 animate-pulse"></span>
+                        Hourly Background Scraper Active
+                    </span>
+                    <button id="sync-button" class="inline-flex items-center px-4 py-2 border border-cyan-500/30 text-sm font-medium rounded-xl text-white bg-slate-900 hover:bg-slate-800 shadow-md shadow-cyan-500/5 hover:border-cyan-500/60 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-950 focus:ring-cyan-500">
+                        <svg id="sync-icon" class="h-4 w-4 mr-2 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.283 8H18" />
+                        </svg>
+                        <span>Sync Now</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Body -->
+        <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <!-- Summary stats card row -->
+            <section class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <!-- Total stats -->
+                <div class="bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 rounded-2xl p-6 relative overflow-hidden group hover:border-cyan-500/30 transition-all duration-300">
+                    <div class="absolute -right-10 -bottom-10 opacity-[0.03] text-white group-hover:scale-110 transition-transform duration-500">
+                        <svg class="h-40 w-40" fill="currentColor" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10H7v-2h10v2zm0-4H7V7h10v2zm0 8H7v-2h10v2z"/></svg>
+                    </div>
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="text-sm font-medium text-slate-400">Total Digested Items</span>
+                        <div class="h-8 w-8 rounded-lg bg-cyan-500/10 text-cyan-400 flex items-center justify-center">
+                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
+                        </div>
+                    </div>
+                    <div id="stat-total" class="text-3xl font-extrabold text-white">--</div>
+                    <p id="stat-sync-time" class="text-xs text-slate-500 mt-2">Last sync: --</p>
+                </div>
+
+                <!-- HN stats -->
+                <div class="bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 rounded-2xl p-6 relative overflow-hidden group hover:border-hn/30 transition-all duration-300">
+                    <div class="absolute -right-10 -bottom-10 opacity-[0.03] text-white group-hover:scale-110 transition-transform duration-500">
+                        <svg class="h-40 w-40" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 14h-2v-2h2v2zm0-4h-2V7h2v5z"/></svg>
+                    </div>
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="text-sm font-medium text-slate-400">Hacker News Stories</span>
+                        <div class="h-8 w-8 rounded-lg bg-hn/10 text-hn flex items-center justify-center font-bold text-xs">Y</div>
+                    </div>
+                    <div id="stat-hn" class="text-3xl font-extrabold text-white">--</div>
+                    <p class="text-xs text-slate-500 mt-2">Top 15 stories hourly</p>
+                </div>
+
+                <!-- TechCrunch stats -->
+                <div class="bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 rounded-2xl p-6 relative overflow-hidden group hover:border-tc/30 transition-all duration-300">
+                    <div class="absolute -right-10 -bottom-10 opacity-[0.03] text-white group-hover:scale-110 transition-transform duration-500">
+                        <svg class="h-40 w-40" fill="currentColor" viewBox="0 0 24 24"><path d="M19 13H5v-2h14v2z"/></svg>
+                    </div>
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="text-sm font-medium text-slate-400">TechCrunch RSS Articles</span>
+                        <div class="h-8 w-8 rounded-lg bg-tc/10 text-tc flex items-center justify-center font-bold text-xs">TC</div>
+                    </div>
+                    <div id="stat-tc" class="text-3xl font-extrabold text-white">--</div>
+                    <p class="text-xs text-slate-500 mt-2">Latest RSS feed entries</p>
+                </div>
+            </section>
+
+            <!-- Filter Control Bar -->
+            <section class="bg-slate-900 border border-slate-800/80 rounded-2xl p-4 mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <!-- Search bar -->
+                <div class="relative max-w-xs w-full">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <svg class="h-5 w-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                    </span>
+                    <input id="search-input" type="search" placeholder="Search stories..." class="block w-full pl-10 pr-3 py-2 border border-slate-800 rounded-xl bg-slate-950 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 text-sm">
+                </div>
+
+                <!-- Tabs Filter -->
+                <div class="flex items-center space-x-1 bg-slate-950 p-1 rounded-xl border border-slate-800/50">
+                    <button data-filter="all" class="tab-button px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white shadow-sm transition-all duration-200">
+                        All Feeds
+                    </button>
+                    <button data-filter="Hacker News" class="tab-button px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all duration-200">
+                        Hacker News
+                    </button>
+                    <button data-filter="TechCrunch" class="tab-button px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-all duration-200">
+                        TechCrunch
+                    </button>
+                </div>
+
+                <!-- Sort options -->
+                <div class="flex items-center space-x-2">
+                    <span class="text-xs text-slate-400 font-medium">Sort by:</span>
+                    <select id="sort-select" class="block w-full py-1.5 pl-3 pr-8 border border-slate-800 rounded-xl bg-slate-950 text-slate-100 text-xs focus:outline-none focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500">
+                        <option value="published_at">Newest First</option>
+                        <option value="score">Highest HN Score</option>
+                    </select>
+                </div>
+            </section>
+
+            <!-- Articles Feed List -->
+            <section id="feed-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Content will be injected dynamically -->
+            </section>
+
+            <!-- Empty State -->
+            <section id="empty-state" class="hidden text-center py-20">
+                <svg class="mx-auto h-12 w-12 text-slate-600 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+                <h3 class="text-lg font-medium text-slate-300">No stories found</h3>
+                <p class="text-sm text-slate-500 mt-1">Try modifying your filters, search term, or trigger a manual sync.</p>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="border-t border-slate-900 bg-slate-950 py-6 text-center text-xs text-slate-500">
+            <div class="max-w-7xl mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-2">
+                <div>Personal Dev Digest &copy; 2026. Made for pair programming.</div>
+                <div>Powered by FastAPI, SQLite, and Tailwind CSS.</div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 max-w-sm w-full bg-slate-900 border border-slate-800 text-slate-100 rounded-xl p-4 shadow-xl translate-y-10 opacity-0 pointer-events-none transition-all duration-300 flex items-center space-x-3">
+        <div id="toast-icon-container" class="h-8 w-8 rounded-full flex items-center justify-center flex-shrink-0">
+            <!-- Icon is injected dynamically -->
+        </div>
+        <div class="flex-grow">
+            <p id="toast-title" class="text-sm font-semibold text-white"></p>
+            <p id="toast-msg" class="text-xs text-slate-400"></p>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script>
+        // DOM Elements
+        const syncButton = document.getElementById('sync-button');
+        const syncIcon = document.getElementById('sync-icon');
+        const searchInput = document.getElementById('search-input');
+        const sortSelect = document.getElementById('sort-select');
+        const feedContainer = document.getElementById('feed-container');
+        const emptyState = document.getElementById('empty-state');
+        const statTotal = document.getElementById('stat-total');
+        const statHn = document.getElementById('stat-hn');
+        const statTc = document.getElementById('stat-tc');
+        const statSyncTime = document.getElementById('stat-sync-time');
+        const tabButtons = document.querySelectorAll('.tab-button');
+        const toast = document.getElementById('toast');
+        const toastTitle = document.getElementById('toast-title');
+        const toastMsg = document.getElementById('toast-msg');
+        const toastIconContainer = document.getElementById('toast-icon-container');
+
+        // State variables
+        let currentFilter = 'all';
+        let currentSort = 'published_at';
+        let currentSearch = '';
+        let debounceTimer;
+
+        // Init
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchStats();
+            fetchDigest();
+            setupEventListeners();
+        });
+
+        function setupEventListeners() {
+            // Tab Filters
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    tabButtons.forEach(btn => {
+                        btn.classList.remove('bg-slate-800', 'text-white');
+                        btn.classList.add('text-slate-400', 'hover:text-white');
+                    });
+                    button.classList.add('bg-slate-800', 'text-white');
+                    button.classList.remove('text-slate-400', 'hover:text-white');
+                    
+                    currentFilter = button.getAttribute('data-filter');
+                    fetchDigest();
+                });
+            });
+
+            // Search with debounce (300ms)
+            searchInput.addEventListener('input', (e) => {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(() => {
+                    currentSearch = e.target.value;
+                    fetchDigest();
+                }, 300);
+            });
+
+            // Sort
+            sortSelect.addEventListener('change', (e) => {
+                currentSort = e.target.value;
+                fetchDigest();
+            });
+
+            // Sync Button
+            syncButton.addEventListener('click', triggerManualSync);
+        }
+
+        // Fetch digest stories from FastAPI endpoint
+        async function fetchDigest() {
+            renderSkeletons();
+            emptyState.classList.add('hidden');
+            
+            try {
+                let url = `/api/digest?sort_by=${currentSort}&limit=30`;
+                if (currentFilter !== 'all') {
+                    url += `&source=${encodeURIComponent(currentFilter)}`;
+                }
+                if (currentSearch) {
+                    url += `&search=${encodeURIComponent(currentSearch)}`;
+                }
+                
+                const response = await fetch(url);
+                if (!response.ok) throw new Error('Failed to fetch digest data');
+                
+                const data = await response.json();
+                renderStories(data);
+            } catch (error) {
+                console.error(error);
+                feedContainer.innerHTML = '';
+                showToast('Sync / Loading Error', 'Could not load digest feed. Ensure backend is running.', 'error');
+            }
+        }
+
+        // Fetch stats
+        async function fetchStats() {
+            try {
+                const response = await fetch('/api/digest/stats');
+                if (!response.ok) throw new Error('Failed to fetch stats');
+                const stats = await response.json();
+                
+                statTotal.textContent = stats.total_count;
+                statHn.textContent = stats.hn_count;
+                statTc.textContent = stats.tc_count;
+                
+                if (stats.last_fetched) {
+                    const date = new Date(stats.last_fetched);
+                    statSyncTime.textContent = `Last sync: ${date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})} (${date.toLocaleDateString()})`;
+                } else {
+                    statSyncTime.textContent = 'Last sync: Never';
+                }
+            } catch (error) {
+                console.error('Error fetching stats:', error);
+            }
+        }
+
+        // Trigger manual scraper sync
+        async function triggerManualSync() {
+            syncButton.disabled = true;
+            syncIcon.classList.add('animate-spin');
+            syncButton.querySelector('span').textContent = 'Syncing...';
+            
+            try {
+                const response = await fetch('/api/digest/fetch', { method: 'POST' });
+                const result = await response.json();
+                
+                if (response.ok && result.status === 'success') {
+                    showToast('Sync Successful', `Imported / updated ${result.upserted_count} articles!`, 'success');
+                    fetchStats();
+                    fetchDigest();
+                } else {
+                    showToast('Sync Failed', result.detail || 'An error occurred during synchronization.', 'error');
+                }
+            } catch (error) {
+                console.error('Error triggering sync:', error);
+                showToast('Sync Failed', 'Failed to connect to the manual sync API.', 'error');
+            } finally {
+                syncButton.disabled = false;
+                syncIcon.classList.remove('animate-spin');
+                syncButton.querySelector('span').textContent = 'Sync Now';
+            }
+        }
+
+        // Render skeleton loaders
+        function renderSkeletons() {
+            feedContainer.innerHTML = '';
+            for (let i = 0; i < 6; i++) {
+                const skeleton = `
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shimmer flex flex-col justify-between h-48">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="h-5 bg-slate-800 rounded w-1/3"></div>
+                                <div class="h-4 bg-slate-800 rounded w-1/4"></div>
+                            </div>
+                            <div class="h-4 bg-slate-800 rounded w-full mb-2"></div>
+                            <div class="h-4 bg-slate-800 rounded w-5/6 mb-4"></div>
+                        </div>
+                        <div class="flex items-center justify-between border-t border-slate-800 pt-3">
+                            <div class="h-3 bg-slate-800 rounded w-1/3"></div>
+                            <div class="h-3 bg-slate-800 rounded w-1/5"></div>
+                        </div>
+                    </div>
+                `;
+                feedContainer.insertAdjacentHTML('beforeend', skeleton);
+            }
+        }
+
+        // Render stories into grid
+        function renderStories(items) {
+            feedContainer.innerHTML = '';
+            
+            if (items.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            
+            items.forEach(item => {
+                const isHN = item.source === 'Hacker News';
+                const sourceBadgeClass = isHN 
+                    ? 'bg-hn/10 text-hn border-hn/20' 
+                    : 'bg-tc/10 text-tc border-tc/20';
+                
+                const scoreText = isHN 
+                    ? `<div class="flex items-center text-xs text-hn font-semibold">
+                         <svg class="h-3.5 w-3.5 mr-1 fill-hn" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M12.395 2.553a1 1 0 00-1.45-.385c-.345.23-.614.558-.822.921-.214.374-.405.82-.613 1.277-.101.224-.207.458-.324.69-.404.803-.847 1.68-1.573 2.577a10.1 10.1 0 00-1.284 1.847l-.03.057a1 1 0 01-1.285.385l-.011-.005a1 1 0 00-1.45.385C3.395 11.23 3 12.57 3 14c0 3.866 3.134 7 7 7s7-3.134 7-7c0-2.482-1.01-4.73-2.605-6.345a1 1 0 00-1.45.385c-.214.374-.405.82-.613 1.277-.101.224-.207.458-.324.69-.404.803-.847 1.68-1.573 2.577a10.1 10.1 0 00-1.284 1.847l-.03.057a1 1 0 01-1.285.385l-.011-.005a1 1 0 00-1.45.385z" clip-rule="evenodd"/></svg>
+                         ${item.score} pts
+                       </div>` 
+                    : '';
+
+                // Date formatting
+                const pubDate = new Date(item.published_at);
+                const dateStr = formatRelativeTime(pubDate);
+
+                const card = `
+                    <article class="bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800/80 rounded-2xl p-6 flex flex-col justify-between hover:-translate-y-1 hover:border-slate-700/80 hover:shadow-xl hover:shadow-cyan-500/[0.02] transition-all duration-300 group">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${sourceBadgeClass}">
+                                    ${item.source}
+                                </span>
+                                <time datetime="${item.published_at}" class="text-xs text-slate-500">${dateStr}</time>
+                            </div>
+                            
+                            <a href="${item.url}" target="_blank" rel="noopener noreferrer" class="block">
+                                <h3 class="text-base font-bold text-slate-100 group-hover:text-cyan-400 line-clamp-3 transition-colors duration-200 leading-snug">
+                                    ${escapeHtml(item.title)}
+                                </h3>
+                            </a>
+                        </div>
+                        
+                        <div class="flex items-center justify-between border-t border-slate-900 pt-4 mt-6">
+                            <span class="text-xs text-slate-400 truncate max-w-[150px]">
+                                By <span class="font-medium text-slate-300">${escapeHtml(item.author || 'unknown')}</span>
+                            </span>
+                            <div class="flex items-center space-x-3">
+                                ${scoreText}
+                                <a href="${item.url}" target="_blank" rel="noopener noreferrer" class="text-xs text-cyan-400 font-semibold inline-flex items-center group/link hover:text-cyan-300">
+                                    Read 
+                                    <svg class="h-3 w-3 ml-1 transform group-hover/link:translate-x-1 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
+                                    </svg>
+                                </a>
+                            </div>
+                        </div>
+                    </article>
+                `;
+                feedContainer.insertAdjacentHTML('beforeend', card);
+            });
+        }
+
+        // Format publication date relative to current time
+        function formatRelativeTime(date) {
+            const now = new Date();
+            const diffMs = now - date;
+            const diffMins = Math.floor(diffMs / 60000);
+            const diffHours = Math.floor(diffMins / 6000);
+            
+            if (diffMins < 60) {
+                return diffMins <= 1 ? 'Just now' : `${diffMins}m ago`;
+            } else if (diffHours < 24) {
+                return `${diffHours}h ago`;
+            } else {
+                return date.toLocaleDateString([], {month: 'short', day: 'numeric'});
+            }
+        }
+
+        // Show status toast notification
+        function showToast(title, message, type = 'success') {
+            toastTitle.textContent = title;
+            toastMsg.textContent = message;
+            
+            // Remove previous classes
+            toastIconContainer.className = 'h-8 w-8 rounded-full flex items-center justify-center flex-shrink-0';
+            
+            if (type === 'success') {
+                toastIconContainer.classList.add('bg-emerald-500/10', 'text-emerald-400');
+                toastIconContainer.innerHTML = `<svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" /></svg>`;
+            } else {
+                toastIconContainer.classList.add('bg-rose-500/10', 'text-rose-400');
+                toastIconContainer.innerHTML = `<svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>`;
+            }
+            
+            // Show toast
+            toast.classList.remove('translate-y-10', 'opacity-0', 'pointer-events-none');
+            
+            // Hide after 4 seconds
+            setTimeout(() => {
+                toast.classList.add('translate-y-10', 'opacity-0', 'pointer-events-none');
+            }, 4000);
+        }
+
+        // Helper to escape HTML tags to avoid XSS injections
+        function escapeHtml(text) {
+            if (!text) return '';
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+        }
+    </script>
+</body>
+</html>
