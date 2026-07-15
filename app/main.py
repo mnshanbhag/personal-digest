@@ -12,11 +12,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import engine, Base, get_db
 from app.models import DigestItem
 from app.schemas import DigestItemResponse, DigestStats
-from app.worker import run_sync_job, run_hourly_worker
+from app.worker import run_sync_job, run_hourly_worker, send_daily_email_digest, run_daily_email_worker
 
 # Determine absolute path for templates directory
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
+
+# Configuration flag to toggle background workers (useful for serverless setups like Cloud Run)
+ENABLE_BACKGROUND_WORKER = os.getenv("ENABLE_BACKGROUND_WORKER", "true").lower() in ("true", "1", "yes")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -24,22 +27,28 @@ async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         
-    # Start Hourly Background Worker
-    bg_task = asyncio.create_task(run_hourly_worker())
-    
+    bg_tasks = []
+    if ENABLE_BACKGROUND_WORKER:
+        # Start Hourly Scraper Background Worker
+        bg_tasks.append(asyncio.create_task(run_hourly_worker()))
+        # Start Daily Email Scheduler Background Worker
+        bg_tasks.append(asyncio.create_task(run_daily_email_worker()))
+        print("Lifespan: Background worker tasks initialized.")
+    else:
+        print("Lifespan: Background worker loops disabled (Serverless/Cloud Run mode).")
+        
     yield
     
-    # Cancel background worker on shutdown
-    bg_task.cancel()
-    try:
-        await bg_task
-    except asyncio.CancelledError:
-        pass
+    # Cancel background worker loops on shutdown
+    for task in bg_tasks:
+        task.cancel()
+    if bg_tasks:
+        await asyncio.gather(*bg_tasks, return_exceptions=True)
 
 app = FastAPI(
     title="Personal Dev Digest API",
     description="Fetches and displays top stories from Hacker News and TechCrunch",
-    version="1.0.0",
+    version="1.1.0",
     lifespan=lifespan
 )
 
@@ -120,3 +129,17 @@ async def trigger_fetch():
         return {"status": "success", "upserted_count": upserted_count}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Sync failed: {str(e)}")
+
+@app.post("/api/digest/send-daily-email")
+async def trigger_email(db: AsyncSession = Depends(get_db)):
+    """Trigger manual dispatch of the daily email digest (or via Cloud Scheduler)."""
+    try:
+        email_result = await send_daily_email_digest(db)
+        return email_result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Email dispatch failed: {str(e)}")
+        
+@app.post("/api/digest/send-test-email")
+async def trigger_test_email(db: AsyncSession = Depends(get_db)):
+    """Alias for send-daily-email to simplify manual testing."""
+    return await trigger_email(db)

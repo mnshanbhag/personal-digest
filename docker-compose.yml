@@ -1,0 +1,26 @@
+version: "3.8"
+
+services:
+  app:
+    build: .
+    container_name: dev_digest_app
+    ports:
+      - "8088:8080"
+    volumes:
+      - ./digest_data:/data
+    environment:
+      - DATABASE_URL=sqlite+aiosqlite:////data/digest.db
+      - SMTP_HOST=mailhog
+      - SMTP_PORT=1025
+      - EMAIL_TO=digest@example.com
+      - TIMEZONE=Europe/London
+      - ENABLE_BACKGROUND_WORKER=true
+    depends_on:
+      - mailhog
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: dev_digest_mailhog
+    ports:
+      - "8025:8025" # Web UI
+      - "1025:1025" # SMTP

@@ -16,7 +16,7 @@ def event_loop():
     yield loop
     loop.close()
 
-@pytest.fixture(scope="session", autouse=True)
+@pytest.fixture(autouse=True)
 async def init_db():
     """Create tables on database before running any tests."""
     async with engine.begin() as conn:
